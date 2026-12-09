@@ -24,14 +24,16 @@
 #
 """Communicate with Vim server."""
 
+import contextlib
 import os
 import re
+import shutil
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
 from shutil import which
 from subprocess import CalledProcessError, check_output  # nosec B404
-from typing import List, Union
 
 DEFAULT_VIM = ["vim", "gvim"]
 
@@ -56,15 +58,25 @@ class VimClient:
         self.vim_server_name = ""
         self._find_vim_server_name(server_name_regex)
 
-    def _fnameescape(self, string: str):
+    def _fnameescape(self, string: str) -> str:
+        """Escape a filename for use in a Vim command."""
         string = string.replace("'", "''")
         return self.expr(f"fnameescape('{string}')")[0]
 
-    def cmd_escape(self, cmd: str, arg: str):
+    def cmd_escape(self, cmd: str, arg: str) -> str:
+        """Escape a command argument for use in a Vim command.
+
+        Args:
+            cmd: The Vim command.
+            arg: The argument to escape.
+
+        Returns:
+            The command with the escaped argument appended.
+        """
         arg = self._fnameescape(arg)
         return f"{cmd} {arg}"
 
-    def _find_vim_bin(self, list_vim_bin: list[str]):
+    def _find_vim_bin(self, list_vim_bin: list[str]) -> None:
         list_vim_commands = list_vim_bin if list_vim_bin else DEFAULT_VIM
 
         for bin_name in list_vim_commands:
@@ -75,7 +87,7 @@ class VimClient:
 
         raise VimClientError(f"The Vim command was not found: {list_vim_commands}")
 
-    def _find_vim_server_name(self, regex: str):
+    def _find_vim_server_name(self, regex: str) -> None:
         vim_server_list = self._vim_server_list()
         for server_name in vim_server_list:
             if re.search(regex, server_name, re.I):
@@ -114,7 +126,7 @@ class VimClient:
         open_in: str = "current_window",
         pre_commands: list[str] | None = None,
         post_commands: list[str] | None = None,
-    ):
+    ) -> None:
         """Make Vim server edit files/directories.
 
         Parameters:
@@ -179,7 +191,7 @@ class VimClient:
 
         self.send_commands(commands)
 
-    def ping(self):
+    def ping(self) -> None:
         """Check if Vim is listening to commands."""
         if self.expr("1024")[0].strip() != "1024":
             raise VimClientError(
@@ -189,12 +201,10 @@ class VimClient:
     def expr(self, expression: str) -> list[str]:
         """Send 'expression' to the Vim server and return its result."""
         result: list[str] = []
-        try:
+        with contextlib.suppress(CalledProcessError):
             result = self.run_vim_remote_get_output(
-                ["--remote-expr"] + [expression],
+                ["--remote-expr", expression],
             )
-        except CalledProcessError:
-            pass
 
         if not result:
             err_str = (
@@ -205,7 +215,7 @@ class VimClient:
 
         return result
 
-    def send_commands(self, commands: str | list[str]):
+    def send_commands(self, commands: str | list[str]) -> None:
         """Send commands to the Vim server.
 
         :commands: List of Vim commands.
@@ -229,9 +239,9 @@ class VimClient:
         if send:
             self.expr(f"""execute('{vim_commands.replace("'", "''")}')""")
 
-    def exec_vim(self, args: list[str]):
+    def exec_vim(self, args: list[str]) -> None:
         """Execute Vim, replacing the current process."""
-        os.execl(self.vim_bin, *([self.vim_bin] + args))
+        os.execl(self.vim_bin, *[self.vim_bin, *args])
         sys.exit(1)
 
     def run_vim_remote_get_output(self, args: list[str]) -> list[str]:
