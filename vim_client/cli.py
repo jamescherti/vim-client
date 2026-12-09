@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 from argparse import ArgumentParser, Namespace
+from pathlib import Path
 
 from . import DEFAULT_VIM, VimClient, VimClientError
 
@@ -43,6 +44,16 @@ from . import DEFAULT_VIM, VimClient, VimClientError
 def cli_init(
     description: str, usage: str, vim_type: str
 ) -> tuple[VimClient, Namespace]:
+    """Initialize the argument parser and connect to a Vim server.
+
+    Args:
+        description: The description for the argument parser.
+        usage: The usage string for the argument parser.
+        vim_type: The type of Vim command ('vim' or 'vimdiff').
+
+    Returns:
+        A tuple of the VimClient and the parsed arguments.
+    """
     arg_parser = ArgumentParser(
         description=description,
         usage=usage,
@@ -147,11 +158,7 @@ def cli_init(
             print(f"Warning: {err}", file=sys.stderr)
 
     if not vim_client:
-        list_vim_cmd = []
-        if args.vim_bin:
-            list_vim_cmd = args.vim_bin
-        else:
-            list_vim_cmd = DEFAULT_VIM
+        list_vim_cmd = args.vim_bin or DEFAULT_VIM
 
         vim_cmd = ""
         vim_bin_path = ""
@@ -170,7 +177,7 @@ def cli_init(
         try:
             vim_args = (
                 [vim_bin_path]
-                + ((["--servername"] + [args.servername]) if args.servername else [])
+                + ((["--servername", args.servername]) if args.servername else [])
                 + args.paths
             )
             print(f"[RUN] {subprocess.list2cmdline(vim_args)}", file=sys.stderr)
@@ -195,13 +202,13 @@ def cli_init(
     return (vim_client, args)
 
 
-def cli_edit():
-    """The command-line tool: 'vim-client-edit'.
+def cli_edit() -> None:
+    """Connect to a Vim server and edit files/directories.
 
-    Connect to a Vim server and edit files/directories.
+    This is the command-line tool 'vim-client-edit'.
 
     """
-    cmdname = os.path.basename(sys.argv[0])
+    cmdname = Path(sys.argv[0]).name
     vim_client, args = cli_init(
         description=("Connect to a Vim server and make it edit files/directories."),
         usage="%(prog)s [files_or_dirs]",
@@ -213,10 +220,10 @@ def cli_edit():
     pre_commands += ["call foreground()"]
 
     # Post-commands
-    post_commands = []
+    post_commands: list[str] = []
 
     # Paths
-    list_paths = [os.path.abspath(filename) for filename in args.paths]
+    list_paths = [str(Path(filename).resolve()) for filename in args.paths]
     if not list_paths:
         list_paths = ["."]
 
@@ -224,7 +231,7 @@ def cli_edit():
     try:
         vim_client.edit(
             list_paths,
-            cwd=os.getcwd(),
+            cwd=Path.cwd(),
             open_in=args.open_in,
             pre_commands=pre_commands,
             post_commands=post_commands,
@@ -234,13 +241,13 @@ def cli_edit():
         sys.exit(1)
 
 
-def cli_diff():
-    """The command-line tool: 'vim-client-diff'.
+def cli_diff() -> None:
+    """Connect to a Vim server and show the differences between files.
 
-    Connect to a Vim server and show the differences between files.
+    This is the command-line tool 'vim-client-diff'.
 
     """
-    cmdname = os.path.basename(sys.argv[0])
+    cmdname = Path(sys.argv[0]).name
     vim_client, args = cli_init(
         description=("Connect to a Vim server and show the differences between files."),
         usage="%(prog)s <file1> <file2> [file3]...",
@@ -252,16 +259,16 @@ def cli_diff():
         sys.exit(1)
 
     for filename in args.paths:
-        if not os.path.isfile(filename):
+        if not Path(filename).is_file():
             print(f"{cmdname}: {filename}: no such file or directory", file=sys.stderr)
             sys.exit(1)
 
     try:
         pre_commands = []
         diff_commands = []
-        file1 = os.path.abspath(args.paths[0])
+        file1 = Path(args.paths[0]).resolve()
         for filename in args.paths[1:]:
-            filename = os.path.abspath(filename)
+            filename = str(Path(filename).resolve())
             diff_commands.append(
                 vim_client.cmd_escape("silent diffsplit", filename),
             )
@@ -269,7 +276,7 @@ def cli_diff():
         pre_commands += ["call foreground()"]
         vim_client.edit(
             file1,
-            cwd=os.getcwd(),
+            cwd=Path.cwd(),
             open_in=args.open_in,
             pre_commands=pre_commands,
             post_commands=diff_commands,

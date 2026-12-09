@@ -27,8 +27,6 @@
 import contextlib
 import os
 import re
-import shutil
-import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -247,7 +245,7 @@ class VimClient:
     def run_vim_remote_get_output(self, args: list[str]) -> list[str]:
         """Execute 'vim --servername <server-name> <args>'."""
         vim_args = self._build_vim_remote_cmd_args(args=args)
-        return check_output([self.vim_bin] + vim_args).decode().splitlines()
+        return check_output([self.vim_bin, *vim_args]).decode().splitlines()
 
     def _build_vim_remote_cmd_args(self, args: list[str]) -> list[str]:
         vim_args: list[str] = []
