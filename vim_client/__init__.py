@@ -43,7 +43,7 @@ class VimClientError(Exception):
 class VimClient:
     """Communicate with Vim via 'vim --remote*' command-line options."""
 
-    def __init__(self, server_name_regex: str, list_vim_bin: list[str]):
+    def __init__(self, server_name_regex: str, list_vim_bin: list[str]) -> None:
         """Init VimClient.
 
         :server_name_regex: Regex that is used to find the Vim server.
@@ -75,7 +75,7 @@ class VimClient:
         return f"{cmd} {arg}"
 
     def _find_vim_bin(self, list_vim_bin: list[str]) -> None:
-        list_vim_commands = list_vim_bin if list_vim_bin else DEFAULT_VIM
+        list_vim_commands = list_vim_bin or DEFAULT_VIM
 
         for bin_name in list_vim_commands:
             bin_path = which(bin_name)
@@ -88,7 +88,7 @@ class VimClient:
     def _find_vim_server_name(self, regex: str) -> None:
         vim_server_list = self._vim_server_list()
         for server_name in vim_server_list:
-            if re.search(regex, server_name, re.I):
+            if re.search(regex, server_name, re.IGNORECASE):
                 self.vim_server_name = server_name
                 return
 
@@ -97,11 +97,10 @@ class VimClient:
                 f"The regular expression '{regex}' does not match any of the "
                 f"running Vim servers: {vim_server_list}"
             )
-        else:
-            raise VimClientError(
-                f"The Vim server is not listening (the following command "
-                f"returned an empty list: '{self.vim_bin} --serverlist')"
-            )
+        raise VimClientError(
+            f"The Vim server is not listening (the following command "
+            f"returned an empty list: '{self.vim_bin} --serverlist')"
+        )
 
     def _vim_server_list(self) -> list[str]:
         result: list[str] = []
@@ -239,7 +238,7 @@ class VimClient:
 
     def exec_vim(self, args: list[str]) -> None:
         """Execute Vim, replacing the current process."""
-        os.execl(self.vim_bin, *[self.vim_bin, *args])
+        os.execl(self.vim_bin, *[self.vim_bin, *args])  # noqa: S606
         sys.exit(1)
 
     def run_vim_remote_get_output(self, args: list[str]) -> list[str]:

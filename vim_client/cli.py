@@ -161,12 +161,12 @@ def cli_init(
         list_vim_cmd = args.vim_bin or DEFAULT_VIM
 
         vim_cmd = ""
-        vim_bin_path = ""
+        vim_bin_path: str | None = ""
         for vim_cmd in list_vim_cmd:
             if vim_type == "vimdiff":
                 vim_cmd = f"{vim_cmd}diff"
 
-            vim_bin_path = shutil.which(vim_cmd)  # type: ignore
+            vim_bin_path = shutil.which(vim_cmd)
             if vim_bin_path:
                 break
 
@@ -181,7 +181,7 @@ def cli_init(
                 + args.paths
             )
             print(f"[RUN] {subprocess.list2cmdline(vim_args)}", file=sys.stderr)
-            os.execl(vim_bin_path, *(vim_args))
+            os.execl(vim_bin_path, *(vim_args))  # noqa: S606
         except OSError as err:
             print(f"Error: Could not execute '{vim_cmd}': {err}", file=sys.stderr)
             sys.exit(1)
